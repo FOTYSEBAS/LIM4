@@ -1,0 +1,112 @@
+namespace "Foty.CheatLevel"
+
+let state = Storage.get("state", { active: false, enteredDarkness: false, foundDoor: false, doorOpen: false })
+
+function save() {
+    Storage.set("state", state)
+}
+
+function enter() {
+    state = { active: true, enteredDarkness: false, foundDoor: false, doorOpen: false }
+    save()
+    Events.emit("terminal:output", { text: "Has llegado al nivel: Hiciste trampa." })
+}
+
+function handleCommand(payload) {
+    if (!state.active) { return }
+    if (payload.name == "look") {
+        payload.handled = true
+        if (!state.enteredDarkness) {
+            payload.output = "Estás en una habitación de concreto. Hay una puerta entreabierta frente a ti."
+        } else if (!state.foundDoor) {
+            payload.output = "Estás en una oscuridad absoluta. No distingues nada a tu alrededor."
+        } else if (!state.doorOpen) {
+            payload.output = "En la oscuridad, tienes una puerta fría justo delante."
+        } else {
+            payload.output = "La puerta está abierta. Al otro lado ves una luz amarillenta."
+        }
+        return
+    }
+    if (payload.name == "explore") {
+        payload.handled = true
+        if (!state.enteredDarkness) {
+            payload.output = "No hay nada que explorar aquí. La puerta entreabierta está frente a ti."
+        } else if (!state.foundDoor) {
+            state.foundDoor = true
+            save()
+            payload.output = "Extiendes las manos en la oscuridad. Sientes una superficie fría. Parece ser otra puerta."
+        } else {
+            payload.output = "Palpas la puerta fría. No encuentras nada más."
+        }
+        return
+    }
+    if (payload.name == "directions") {
+        payload.handled = true
+        payload.output = "No puedes distinguir ninguna dirección en la oscuridad."
+        return
+    }
+    if (payload.name == "move") {
+        payload.handled = true
+        if (Arrays.length(payload.args) > 0 && payload.args[0] == "door") {
+            if (!state.enteredDarkness) {
+                state.enteredDarkness = true
+                save()
+                payload.output = "Cruzas la puerta entreabierta. Todo queda sumido en una oscuridad absoluta."
+            } else if (!state.foundDoor) {
+                payload.output = "No encuentras ninguna puerta. Usa explore para tantear la oscuridad."
+            } else if (!state.doorOpen) {
+                payload.output = "La puerta está cerrada. Primero debes abrirla."
+            } else {
+                state = { active: false, enteredDarkness: false, foundDoor: false, doorOpen: false }
+                save()
+                Game.setLevel(0)
+                Events.emit("cheat-level:escaped", {})
+                Events.emit("world:reset", {})
+                payload.output = "Atraviesas la puerta. La luz amarillenta te recibe. Has llegado al Nivel 0."
+            }
+        } else {
+            payload.output = "Avanzas a tientas, pero no consigues orientarte. No sabes hacia dónde te mueves."
+        }
+        return
+    }
+    if (payload.name == "level") {
+        payload.handled = true
+        payload.output = "Nivel actual: Hiciste trampa"
+    }
+}
+
+function openDoor(args) {
+    if (!state.active) { return "No hay ninguna puerta especial aquí." }
+    if (!state.enteredDarkness) { return "Primero debes atravesar la puerta entreabierta con move door." }
+    if (!state.foundDoor) { return "Primero debes encontrar la puerta usando explore." }
+    if (state.doorOpen) { return "La puerta ya está abierta." }
+    state.doorOpen = true
+    save()
+    return "Abres la puerta. Al otro lado ves una luz amarillenta."
+}
+
+function onDeveloperState(payload) {
+    if (payload.enabled == true && !state.active) { enter() }
+}
+
+function enterFromDeveloperPanel(payload) {
+    enter()
+}
+
+function exitToLevelZero(payload) {
+    state = { active: false, enteredDarkness: false, foundDoor: false, doorOpen: false }
+    save()
+}
+
+function onWorldReset(payload) {
+    if (state.active) {
+        state = { active: false, enteredDarkness: false, foundDoor: false, doorOpen: false }
+        save()
+    }
+}
+Events.on("developer:state", onDeveloperState)
+Events.on("cheat-level:enter", enterFromDeveloperPanel)
+Events.on("cheat-level:exit", exitToLevelZero)
+Events.on("world:reset", onWorldReset)
+Events.on("cheat-level:command", handleCommand)
+Commands.register("open", openDoor, "Abre la puerta que has encontrado")

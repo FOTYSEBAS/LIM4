@@ -1,0 +1,12 @@
+{
+  "id": "foty.cheat-level",
+  "name": "Hiciste trampa",
+  "version": "1.0.2",
+  "lim3x": "^0.1",
+  "api": "^1.0",
+  "entry": "main.lim3x",
+  "dependencies": [
+    "foty.world",
+    "foty.developer"
+  ]
+}
